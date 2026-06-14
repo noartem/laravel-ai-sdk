@@ -4,6 +4,7 @@ namespace Laravel\Ai\Gateway\Mistral\Concerns;
 
 use Generator;
 use Illuminate\Support\Str;
+use Laravel\Ai\Gateway\StopContext;
 use Laravel\Ai\Gateway\TextGenerationOptions;
 use Laravel\Ai\Providers\Provider;
 use Laravel\Ai\Responses\Data\ToolCall;
@@ -228,7 +229,8 @@ trait HandlesTextStreaming
             ))->withInvocationId($invocationId);
         }
 
-        if ($depth + 1 < ($maxSteps ?? round(count($tools) * 1.5))) {
+        if ($depth + 1 < ($maxSteps ?? round(count($tools) * 1.5)) &&
+            ! StopContext::met($options?->stopWhen, $depth + 1, $mappedToolCalls)) {
             $assistantMsg = ['role' => 'assistant'];
 
             if (filled($currentText)) {

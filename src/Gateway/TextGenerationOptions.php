@@ -2,6 +2,7 @@
 
 namespace Laravel\Ai\Gateway;
 
+use Closure;
 use Laravel\Ai\Attributes\MaxSteps;
 use Laravel\Ai\Attributes\MaxTokens;
 use Laravel\Ai\Attributes\Temperature;
@@ -19,6 +20,7 @@ class TextGenerationOptions
         public readonly ?float $temperature = null,
         public readonly ?Agent $agent = null,
         public readonly ?float $topP = null,
+        public readonly ?Closure $stopWhen = null,
     ) {
         //
     }
@@ -52,7 +54,26 @@ class TextGenerationOptions
             temperature: self::resolve($agent, $reflection, 'temperature', Temperature::class),
             agent: $agent,
             topP: self::resolve($agent, $reflection, 'topP', TopP::class),
+            stopWhen: self::resolveStopWhen($agent),
         );
+    }
+
+    /**
+     * Resolve the stop condition from the agent's `stopWhen` method, if present.
+     */
+    private static function resolveStopWhen(Agent $agent): ?Closure
+    {
+        if (! method_exists($agent, 'stopWhen')) {
+            return null;
+        }
+
+        try {
+            $value = $agent->stopWhen();
+        } catch (\ArgumentCountError|\Error) {
+            return null;
+        }
+
+        return $value instanceof Closure ? $value : null;
     }
 
     /**

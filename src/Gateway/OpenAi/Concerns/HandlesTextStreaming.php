@@ -4,6 +4,7 @@ namespace Laravel\Ai\Gateway\OpenAi\Concerns;
 
 use Generator;
 use Illuminate\Support\Str;
+use Laravel\Ai\Gateway\StopContext;
 use Laravel\Ai\Gateway\TextGenerationOptions;
 use Laravel\Ai\Messages\AssistantMessage;
 use Laravel\Ai\Messages\ToolResultMessage;
@@ -361,7 +362,8 @@ trait HandlesTextStreaming
             ))->withInvocationId($invocationId);
         }
 
-        if ($depth + 1 < ($maxSteps ?? round(count($tools) * 1.5))) {
+        if ($depth + 1 < ($maxSteps ?? round(count($tools) * 1.5)) &&
+            ! StopContext::met($options?->stopWhen, $depth + 1, $mappedToolCalls)) {
             if ($this->isStateless($provider)) {
                 $this->mapAssistantMessage(
                     new AssistantMessage($currentText, collect($mappedToolCalls)),

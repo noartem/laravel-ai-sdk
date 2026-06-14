@@ -17,6 +17,7 @@ use Laravel\Ai\Gateway\Bedrock\Concerns\CreatesBedrockClient;
 use Laravel\Ai\Gateway\Bedrock\Concerns\MapsAttachments;
 use Laravel\Ai\Gateway\Concerns\HandlesFailoverErrors;
 use Laravel\Ai\Gateway\Concerns\InvokesTools;
+use Laravel\Ai\Gateway\StopContext;
 use Laravel\Ai\Gateway\TextGenerationOptions;
 use Laravel\Ai\Messages\AssistantMessage;
 use Laravel\Ai\Messages\Message;
@@ -181,6 +182,10 @@ class BedrockTextGateway implements EmbeddingGateway, TextGateway
             if (! empty($toolResults)) {
                 $conversationMessages[] = $this->buildToolResultConversationMessage($toolResults);
                 $responseMessages->push(new ToolResultMessage(new Collection($toolResults)));
+            }
+
+            if (StopContext::met($options?->stopWhen, $step, $toolCalls)) {
+                break;
             }
         }
 
@@ -496,6 +501,10 @@ class BedrockTextGateway implements EmbeddingGateway, TextGateway
             }
 
             if ($stopReason !== 'tool_use') {
+                break;
+            }
+
+            if (StopContext::met($options?->stopWhen, $step, $toolCalls)) {
                 break;
             }
         }

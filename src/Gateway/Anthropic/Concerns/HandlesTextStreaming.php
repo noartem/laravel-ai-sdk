@@ -4,6 +4,7 @@ namespace Laravel\Ai\Gateway\Anthropic\Concerns;
 
 use Generator;
 use Illuminate\Support\Str;
+use Laravel\Ai\Gateway\StopContext;
 use Laravel\Ai\Gateway\TextGenerationOptions;
 use Laravel\Ai\Providers\Provider;
 use Laravel\Ai\Responses\Data\FinishReason;
@@ -429,7 +430,8 @@ trait HandlesTextStreaming
             ))->withInvocationId($invocationId);
         }
 
-        if ($depth + 1 >= ($maxSteps ?? round(count($tools) * 1.5))) {
+        if ($depth + 1 >= ($maxSteps ?? round(count($tools) * 1.5)) ||
+            StopContext::met($options?->stopWhen, $depth + 1, $mappedToolCalls)) {
             yield (new StreamEnd(
                 $this->generateEventId(),
                 FinishReason::ToolCalls->value,

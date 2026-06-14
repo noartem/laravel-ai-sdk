@@ -6,6 +6,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Exceptions\AiException;
+use Laravel\Ai\Gateway\StopContext;
 use Laravel\Ai\Gateway\TextGenerationOptions;
 use Laravel\Ai\Messages\AssistantMessage;
 use Laravel\Ai\Messages\ToolResultMessage;
@@ -107,7 +108,8 @@ trait ParsesTextResponses
 
         if ($finishReason === FinishReason::ToolCalls &&
             filled($mappedToolCalls) &&
-            $steps->count() < ($maxSteps ?? round(count($tools) * 1.5))) {
+            $steps->count() < ($maxSteps ?? round(count($tools) * 1.5)) &&
+            ! StopContext::met($options?->stopWhen, $steps->count(), $mappedToolCalls)) {
             $toolResults = $this->executeToolCalls($mappedToolCalls, $tools);
         }
 

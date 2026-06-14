@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Http;
 use Laravel\Ai\Attributes\MaxSteps;
 use Laravel\Ai\Contracts\Agent;
 use Laravel\Ai\Contracts\HasTools;
+use Laravel\Ai\Gateway\StopContext;
 use Laravel\Ai\Promptable;
 use Tests\Fixtures\Tools\FixedNumberGenerator;
 
@@ -74,4 +75,42 @@ test('max steps limits tool call depth', function () {
     $requests = Http::recorded(fn (Request $r) => true);
 
     expect(count($requests))->toBeLessThanOrEqual(3);
+});
+
+test('stop condition halts the tool loop before the follow up request', function () {
+    Http::fake([
+        '*' => Http::sequence([
+            fakeOpenRouterToolCallResponse(),
+            fakeOpenRouterResponse('Should not be reached'),
+        ]),
+    ]);
+
+    $response = agent(
+        tools: [new FixedNumberGenerator],
+        stopWhen: fn (StopContext $context) => $context->hasToolCall('FixedNumberGenerator'),
+    )->prompt('Give me a number', provider: 'openrouter');
+
+    $requests = Http::recorded(fn (Request $r) => true);
+
+    expect(count($requests))->toBe(1)
+        ->and($response->text)->not->toBe('Should not be reached');
+});
+
+test('stop condition does not halt the loop when it is not met', function () {
+    Http::fake([
+        '*' => Http::sequence([
+            fakeOpenRouterToolCallResponse(),
+            fakeOpenRouterResponse('The number is 72019'),
+        ]),
+    ]);
+
+    $response = agent(
+        tools: [new FixedNumberGenerator],
+        stopWhen: fn (StopContext $context) => $context->hasToolCall('some_other_tool'),
+    )->prompt('Give me a number', provider: 'openrouter');
+
+    $requests = Http::recorded(fn (Request $r) => true);
+
+    expect(count($requests))->toBe(2)
+        ->and($response->text)->toBe('The number is 72019');
 });

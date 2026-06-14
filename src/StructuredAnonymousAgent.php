@@ -16,8 +16,10 @@ class StructuredAnonymousAgent extends AnonymousAgent implements HasStructuredOu
         public iterable $messages,
         public iterable $tools,
         ?Closure $schema = null,
+        ?Closure $stopWhen = null,
     ) {
         $this->schema = $schema ? new SerializableClosure($schema) : null;
+        $this->stopWhen = $stopWhen;
     }
 
     public function schema(JsonSchema $schema): array

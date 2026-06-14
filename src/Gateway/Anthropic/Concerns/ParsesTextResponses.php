@@ -2,9 +2,11 @@
 
 namespace Laravel\Ai\Gateway\Anthropic\Concerns;
 
+use Closure;
 use Illuminate\Support\Collection;
 use Laravel\Ai\Contracts\Tool;
 use Laravel\Ai\Exceptions\AiException;
+use Laravel\Ai\Gateway\StopContext;
 use Laravel\Ai\Gateway\TextGenerationOptions;
 use Laravel\Ai\Messages\AssistantMessage;
 use Laravel\Ai\Messages\ToolResultMessage;
@@ -60,6 +62,7 @@ trait ParsesTextResponses
             new Collection,
             $requestBody,
             maxSteps: $options?->maxSteps,
+            stopWhen: $options?->stopWhen,
             timeout: $timeout,
         );
     }
@@ -78,6 +81,7 @@ trait ParsesTextResponses
         array $requestBody,
         int $depth = 0,
         ?int $maxSteps = null,
+        ?Closure $stopWhen = null,
         ?int $timeout = null,
     ): TextResponse {
         $model = $data['model'] ?? '';
@@ -98,7 +102,8 @@ trait ParsesTextResponses
 
         $shouldContinue = $finishReason === FinishReason::ToolCalls
             && filled($realToolCalls)
-            && $depth + 1 < ($maxSteps ?? round(count($tools) * 1.5));
+            && $depth + 1 < ($maxSteps ?? round(count($tools) * 1.5))
+            && ! StopContext::met($stopWhen, $depth + 1, $realToolCalls);
 
         $shouldResumePauseTurn = $stopReason === 'pause_turn'
             && $depth + 1 < ($maxSteps ?? 5);
@@ -123,6 +128,7 @@ trait ParsesTextResponses
                 $requestBody,
                 $depth + 1,
                 $maxSteps,
+                $stopWhen,
                 $timeout,
             );
         }
@@ -142,6 +148,7 @@ trait ParsesTextResponses
                 $toolResults,
                 $depth + 1,
                 $maxSteps,
+                $stopWhen,
                 $timeout,
             );
         }
@@ -218,6 +225,7 @@ trait ParsesTextResponses
         array $toolResults,
         int $depth,
         ?int $maxSteps,
+        ?Closure $stopWhen = null,
         ?int $timeout = null,
     ): TextResponse {
         $requestBody['messages'][] = [
@@ -262,6 +270,7 @@ trait ParsesTextResponses
             $requestBody,
             $depth,
             $maxSteps,
+            $stopWhen,
             $timeout,
         );
     }
@@ -281,6 +290,7 @@ trait ParsesTextResponses
         array $requestBody,
         int $depth,
         ?int $maxSteps,
+        ?Closure $stopWhen = null,
         ?int $timeout = null,
     ): TextResponse {
         $requestBody['messages'][] = [
@@ -310,6 +320,7 @@ trait ParsesTextResponses
             $requestBody,
             $depth,
             $maxSteps,
+            $stopWhen,
             $timeout,
         );
     }

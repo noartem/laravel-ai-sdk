@@ -76,3 +76,53 @@ it('returns null when the agent does not implement HasProviderOptions', function
 
     expect($options->providerOptions('openai'))->toBeNull();
 });
+
+it('resolves the stop condition from the agent stopWhen method', function () {
+    $stopWhen = fn () => true;
+
+    $agent = new class($stopWhen) implements Agent
+    {
+        use Promptable;
+
+        public function __construct(private Closure $stopWhen) {}
+
+        public function instructions(): string
+        {
+            return 'test';
+        }
+
+        public function stopWhen(): Closure
+        {
+            return $this->stopWhen;
+        }
+    };
+
+    $options = TextGenerationOptions::forAgent($agent);
+
+    expect($options->stopWhen)->toBe($stopWhen);
+});
+
+it('leaves the stop condition null when the agent has no stopWhen method', function () {
+    $options = TextGenerationOptions::forAgent(new NoProviderOptionsAgent);
+
+    expect($options->stopWhen)->toBeNull();
+});
+
+it('ignores a stopWhen method that does not return a closure', function () {
+    $agent = new class implements Agent
+    {
+        use Promptable;
+
+        public function instructions(): string
+        {
+            return 'test';
+        }
+
+        public function stopWhen(): ?string
+        {
+            return 'not a closure';
+        }
+    };
+
+    expect(TextGenerationOptions::forAgent($agent)->stopWhen)->toBeNull();
+});
